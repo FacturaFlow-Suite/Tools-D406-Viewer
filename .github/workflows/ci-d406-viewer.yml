@@ -1,0 +1,36 @@
+name: CI D406-Viewer
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    name: Vet, Test & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Install Linux GUI dependencies (Fyne)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev xorg-dev libxkbcommon-dev
+
+      - name: Go vet
+        run: go vet ./...
+
+      - name: Run tests with race detector
+        run: go test -race -v ./internal/nomenclatures ./internal/saft
+
+      - name: Verify production build
+        env:
+          CGO_ENABLED: "1"
+        run: go build -trimpath -ldflags "-s -w -X main.Version=ci" -o /tmp/D406-Viewer .

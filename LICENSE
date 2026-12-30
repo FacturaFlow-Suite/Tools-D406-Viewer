@@ -1,0 +1,54 @@
+LICENȚĂ DE UTILIZARE — FacturaFlow D406-Viewer
+(Commercial Use Permitted, No Sale / No Commercial Redistribution)
+
+Copyright (c) 2026 FacturaFlow / Autorul Programului. Toate drepturile rezervate.
+
+1. ACORDAREA LICENȚEI (UTILIZARE COMERCIALĂ INTERNĂ PERMISĂ)
+Prin prezenta se acordă, cu titlu gratuit, oricărei persoane fizice sau juridice
+(inclusiv societăți comerciale, cabinete de contabilitate, consultanți fiscali,
+entități cu sau fără scop lucrativ) dreptul neexclusiv, netransferabil și
+revocabil de a descărca, instala și utiliza acest software („Programul”) în
+scopuri personale sau în cadrul unui spațiu / mediu comercial (uz intern de
+afaceri), exclusiv în condițiile prezentei Licențe și ale documentului
+„Termeni și Condiții de Utilizare” (TERMS.md).
+
+2. RESTRICȚII — INTERZICEREA VÂNZĂRII ȘI COMERCIALIZĂRII
+NU este permisă, fără acordul prealabil scris al Autorului:
+  a) Vânzarea, revânzarea, închirierea, licențierea contra cost sau
+     comercializarea Programului, în întregime sau parțial, sub formă de
+     executant, cod sursă sau componentă integrată într-un produs comercial
+     oferit terților contra cost;
+  b) Oferirea Programului ca serviciu contra cost către terți (SaaS, hosting
+     comercial, distribuție în pachete comerciale plătite);
+  c) Eliminarea, modificarea sau ascunderea prezentelor mențiuni de copyright,
+     a prezentei Licențe sau a Termenilor și Condițiilor afișate în Program.
+
+Notă: Utilizarea internă a Programului de către o companie sau un cabinet de
+contabilitate pentru verificarea și depanarea declarațiilor SAF-T D406 este
+EXPLICIT PERMISĂ, atât timp cât Programul în sine nu este vândut sau taxat
+separat ca produs software către terți.
+
+3. EXCLUDEREA GARANȚIILOR („CA ATARE” / „AS IS”)
+PROGRAMUL ESTE FURNIZAT „CA ATARE” („AS IS”), FĂRĂ NICIO GARANȚIE DE VREUN FEL,
+EXPRESĂ SAU IMPLICITĂ, INCLUZÂND, DAR FĂRĂ A SE LIMITA LA, GARANȚIILE DE
+VANDABILITATE, ADECVARE PENTRU UN ANUMIT SCOP, CONFORMITATE FISCALĂ SAU
+ABSENȚA ERORILOR.
+
+4. LIMITAREA ABSOLUTĂ A RĂSPUNDERII
+ÎN NICIO CIRCUMSTANȚĂ AUTORUL / DEZVOLTATORUL PROGRAMULUI NU VA FI RĂSPUNZĂTOR
+PENTRU NICIO DAUNĂ DIRECTĂ, INDIRECTĂ, INCIDENTALĂ, SPECIALĂ, EXEMPLARĂ SAU
+CONSECUTIVĂ (INCLUSIV, DAR FĂRĂ A SE LIMITA LA, AMENZI FISCALE, PENALITĂȚI,
+DOBANZI, RESPINGEREA DECLARAȚIILOR DE CĂTRE ANAF / DUKINTEGRATOR, PIERDEREA
+DATELOR SAU ÎNTRERUPEREA ACTIVITĂȚII) REZULTATĂ DIN UTILIZAREA SAU
+IMPOSIBILITATEA DE UTILIZARE A PROGRAMULUI SAU A FIȘIERELOR XML EDITATE CU
+AJUTORUL ACESTUIA.
+
+---
+
+ENGLISH SUMMARY
+This software may be used free of charge in personal and internal commercial
+environments (e.g. companies, accounting firms). Selling, reselling, renting,
+or commercially redistributing the software (standalone or bundled for a fee)
+without prior written permission from the Author is strictly prohibited.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, AND THE
+DEVELOPER ASSUMES ZERO LIABILITY FOR ANY EDITED XML FILES OR TAX FILINGS.
