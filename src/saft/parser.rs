@@ -283,7 +283,7 @@ impl Document {
     }
 
     pub fn undo_all(&mut self, noms: &Store) {
-        let entries: Vec<ChangeEntry> = self.changelog.drain(..).collect();
+        let entries = std::mem::take(&mut self.changelog);
         for e in entries {
             self.apply_undo(e.undo, noms);
         }

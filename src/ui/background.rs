@@ -67,7 +67,7 @@ pub fn render_grid_background(start_time: Instant, dark: bool) -> gpui::AnyEleme
             let pas = (t / DURATA_MS).floor() as u64;
             let p = ((t % DURATA_MS) / DURATA_MS) as f32;
             let tur = pas / 2;
-            let vertical = pas % 2 == 0;
+            let vertical = pas.is_multiple_of(2);
 
             let col = ((w - 1.0).max(0.0) / CELULA).floor() as u64;
             let rand = ((h - 1.0).max(0.0) / CELULA).floor() as u64;

@@ -59,21 +59,21 @@ impl XmlTree {
                     }
                 }
                 Ok(Event::Text(t)) => {
-                    if let Some(&cur) = stack.last() {
-                        if nodes[cur].children.is_empty() {
-                            let s = t
-                                .unescape()
-                                .map_err(|e| format!("eroare decodare text XML: {e}"))?;
-                            nodes[cur].text.push_str(&s);
-                        }
+                    if let Some(&cur) = stack.last()
+                        && nodes[cur].children.is_empty()
+                    {
+                        let s = t
+                            .unescape()
+                            .map_err(|e| format!("eroare decodare text XML: {e}"))?;
+                        nodes[cur].text.push_str(&s);
                     }
                 }
                 Ok(Event::CData(c)) => {
-                    if let Some(&cur) = stack.last() {
-                        if nodes[cur].children.is_empty() {
-                            let s = String::from_utf8_lossy(c.as_ref());
-                            nodes[cur].text.push_str(&s);
-                        }
+                    if let Some(&cur) = stack.last()
+                        && nodes[cur].children.is_empty()
+                    {
+                        let s = String::from_utf8_lossy(c.as_ref());
+                        nodes[cur].text.push_str(&s);
                     }
                 }
                 Ok(Event::End(_)) => {
@@ -176,11 +176,10 @@ impl XmlTree {
                 if let Some(e_idx) = order
                     .iter()
                     .position(|&x| x == self.nodes[existing_id].local_name)
+                    && e_idx > t_idx
                 {
-                    if e_idx > t_idx {
-                        insert_at = pos;
-                        break;
-                    }
+                    insert_at = pos;
+                    break;
                 }
             }
         }

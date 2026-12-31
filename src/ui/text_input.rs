@@ -96,15 +96,15 @@ impl TextInput {
         if cmd {
             match ks.key.as_str() {
                 "v" => {
-                    if let Some(item) = cx.read_from_clipboard() {
-                        if let Some(txt) = item.text() {
-                            let clean: String =
-                                txt.chars().filter(|&c| c != '\n' && c != '\r').collect();
-                            self.value.insert_str(self.cursor, &clean);
-                            self.cursor += clean.len();
-                            cx.emit(TextInputEvent::Changed(self.value.clone()));
-                            cx.notify();
-                        }
+                    if let Some(item) = cx.read_from_clipboard()
+                        && let Some(txt) = item.text()
+                    {
+                        let clean: String =
+                            txt.chars().filter(|&c| c != '\n' && c != '\r').collect();
+                        self.value.insert_str(self.cursor, &clean);
+                        self.cursor += clean.len();
+                        cx.emit(TextInputEvent::Changed(self.value.clone()));
+                        cx.notify();
                     }
                     return;
                 }
@@ -166,13 +166,13 @@ impl TextInput {
                 cx.emit(TextInputEvent::Submitted(self.value.clone()));
             }
             _ => {
-                if let Some(ch) = &ks.key_char {
-                    if !ch.chars().all(|c| c.is_control()) {
-                        self.value.insert_str(self.cursor, ch);
-                        self.cursor += ch.len();
-                        cx.emit(TextInputEvent::Changed(self.value.clone()));
-                        cx.notify();
-                    }
+                if let Some(ch) = &ks.key_char
+                    && !ch.chars().all(|c| c.is_control())
+                {
+                    self.value.insert_str(self.cursor, ch);
+                    self.cursor += ch.len();
+                    cx.emit(TextInputEvent::Changed(self.value.clone()));
+                    cx.notify();
                 }
             }
         }

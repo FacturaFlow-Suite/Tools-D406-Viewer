@@ -400,15 +400,15 @@ impl D406App {
 
     fn write_doc_to_path(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
         let Some(doc) = &self.doc else { return };
-        if let Some(orig) = &doc.file_path {
-            if orig == path {
-                self.set_toast(
-                    "Nu este permisă suprascrierea fișierului original! Alege un alt nume.",
-                    true,
-                    cx,
-                );
-                return;
-            }
+        if let Some(orig) = &doc.file_path
+            && orig == path
+        {
+            self.set_toast(
+                "Nu este permisă suprascrierea fișierului original! Alege un alt nume.",
+                true,
+                cx,
+            );
+            return;
         }
         match doc.save_to_file(path) {
             Ok(()) => {
@@ -2062,15 +2062,14 @@ impl D406App {
                                     this.unbalanced_only = true;
                                 }
                                 this.set_view(&v, cx);
-                                if let Some(val) = &fv {
-                                    if fk.as_deref() == Some("account")
-                                        || fk.as_deref() == Some("q")
-                                    {
-                                        this.search_query = val.clone();
-                                        let val_c = val.clone();
-                                        this.search_input
-                                            .update(cx, |inp, cx| inp.set_value(val_c, cx));
-                                    }
+                                if let Some(val) = &fv
+                                    && (fk.as_deref() == Some("account")
+                                        || fk.as_deref() == Some("q"))
+                                {
+                                    this.search_query = val.clone();
+                                    let val_c = val.clone();
+                                    this.search_input
+                                        .update(cx, |inp, cx| inp.set_value(val_c, cx));
                                 }
                                 cx.notify();
                             }),
@@ -2413,6 +2412,7 @@ impl D406App {
             .into_any_element()
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn render_table_view(
         &self,
         p: Palette,
@@ -4262,32 +4262,32 @@ impl D406App {
         let has_doc = self.doc.is_some();
         let edit_count = self.doc.as_ref().map(|d| d.changelog.len()).unwrap_or(0);
 
-        let menu_item =
-            |id: &'static str,
-             label: String,
-             shortcut: &'static str,
-             on_click: Box<dyn Fn(&gpui::MouseDownEvent, &mut Window, &mut App)>| {
-                div()
-                    .id(id)
-                    .px_3()
-                    .py(px(7.0))
-                    .rounded(px(6.0))
-                    .hover(|s| s.bg(p.surface_2))
-                    .cursor_pointer()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap_3()
-                    .text_xs()
-                    .text_color(p.text)
-                    .on_mouse_down(MouseButton::Left, move |ev, window, cx| {
-                        on_click(ev, window, cx);
-                    })
-                    .child(label)
-                    .when(!shortcut.is_empty(), |el| {
-                        el.child(div().text_color(p.text_muted).child(shortcut))
-                    })
-            };
+        type MenuClickHandler = Box<dyn Fn(&gpui::MouseDownEvent, &mut Window, &mut App)>;
+        let menu_item = |id: &'static str,
+                         label: String,
+                         shortcut: &'static str,
+                         on_click: MenuClickHandler| {
+            div()
+                .id(id)
+                .px_3()
+                .py(px(7.0))
+                .rounded(px(6.0))
+                .hover(|s| s.bg(p.surface_2))
+                .cursor_pointer()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap_3()
+                .text_xs()
+                .text_color(p.text)
+                .on_mouse_down(MouseButton::Left, move |ev, window, cx| {
+                    on_click(ev, window, cx);
+                })
+                .child(label)
+                .when(!shortcut.is_empty(), |el| {
+                    el.child(div().text_color(p.text_muted).child(shortcut))
+                })
+        };
 
         let sep = || div().my_1().h(px(1.0)).w_full().bg(p.border);
 
