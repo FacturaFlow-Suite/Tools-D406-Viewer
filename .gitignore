@@ -1,3 +1,9 @@
+# Rust build artifacts
+/target/
+dist/
+/D406-Viewer
+*.exe
+
 # Third-party ANAF schema / reference workbooks (do not commit external sources)
 *.xlsx
 *.xls
@@ -6,13 +12,6 @@ RO_SAFT_SchemaDefCod_*.xlsx
 # User SAF-T XML dumps & local test declarations
 D406_*.xml
 *_editat.xml
-
-# Compiled binaries & build artifacts
-/D406-Viewer
-dist/
-*.exe
-*.out
-*.test
 
 # OS & IDE files
 .DS_Store

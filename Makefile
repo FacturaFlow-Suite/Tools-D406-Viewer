@@ -1,19 +1,22 @@
-BINARY := D406-Viewer
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
-LDFLAGS := -s -w -X main.Version=$(VERSION)
+.PHONY: all build test clippy package-macos package-linux clean
 
-.PHONY: all build test vet clean
-
-all: vet test build
-
-vet:
-	go vet ./...
+all: test build
 
 test:
-	go test -race -v ./internal/nomenclatures ./internal/saft
+	cargo test
+
+clippy:
+	cargo clippy --all-targets
 
 build:
-	CGO_ENABLED=1 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BINARY) .
+	cargo build --release
+
+package-macos: build
+	bash scripts/package_macos.sh target/release/D406-Viewer
+
+package-linux: build
+	bash scripts/package_linux.sh target/release/D406-Viewer
 
 clean:
-	rm -rf $(BINARY) dist/
+	cargo clean
+	rm -rf dist/

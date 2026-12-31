@@ -13,122 +13,142 @@ on:
         default: "v1.0.0"
 
 permissions:
-  contents: read
-
-env:
-  RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  contents: write
 
 jobs:
   test:
-    name: Run Go Tests
+    name: Run Rust Tests
     runs-on: ubuntu-latest
     steps:
-      - name: Validate tag name
-        run: |
-          if [[ ! "$RELEASE_TAG" =~ ^(d406-viewer-)?v[0-9A-Za-z._+-]+$ ]]; then
-            echo "::error::Invalid tag name: $RELEASE_TAG"
-            exit 1
-          fi
-
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
-      - name: Setup Go
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
 
-      - name: Run vet and unit tests
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux GPUI dependencies
         run: |
-          go vet ./internal/nomenclatures ./internal/saft
-          go test -race -v ./internal/nomenclatures ./internal/saft
+          sudo apt-get update
+          sudo apt-get install -y \
+            pkg-config libfontconfig1-dev libfreetype6-dev \
+            libx11-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libwayland-dev libvulkan-dev libasound2-dev
+
+      - name: Run unit tests
+        run: cargo test --verbose
 
   build:
-    name: Build (${{ matrix.target }})
+    name: Build & Package (${{ matrix.target }})
     needs: test
     strategy:
       fail-fast: false
       matrix:
         include:
           - target: darwin-arm64
-            os: macos-15
-            goos: darwin
-            goarch: arm64
-            artifact: D406-Viewer-darwin-arm64
+            os: macos-14
+            rust_target: aarch64-apple-darwin
+            arch: arm64
+            artifact: D406-Viewer-darwin-arm64.dmg
           - target: darwin-amd64
-            os: macos-15-intel
-            goos: darwin
-            goarch: amd64
-            artifact: D406-Viewer-darwin-amd64
+            os: macos-14
+            rust_target: x86_64-apple-darwin
+            arch: amd64
+            artifact: D406-Viewer-darwin-amd64.dmg
           - target: linux-amd64
             os: ubuntu-latest
-            goos: linux
-            goarch: amd64
-            artifact: D406-Viewer-linux-amd64
+            rust_target: x86_64-unknown-linux-gnu
+            arch: amd64
+            artifact: D406-Viewer-linux-amd64.tar.gz
           - target: windows-amd64
             os: windows-latest
-            goos: windows
-            goarch: amd64
-            artifact: D406-Viewer-windows-amd64.exe
+            rust_target: x86_64-pc-windows-msvc
+            arch: amd64
+            artifact: D406-Viewer-windows-amd64.zip
 
     runs-on: ${{ matrix.os }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
-      - name: Setup Go
-        uses: actions/setup-go@v6
+      - name: Setup Rust (${{ matrix.rust_target }})
+        uses: dtolnay/rust-toolchain@stable
         with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
+          targets: ${{ matrix.rust_target }}
 
-      - name: Install Linux GUI build dependencies (Fyne / GLFW 3.4)
-        if: matrix.goos == 'linux'
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux GPUI dependencies
+        if: matrix.os == 'ubuntu-latest'
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev pkg-config
+          sudo apt-get install -y \
+            pkg-config libfontconfig1-dev libfreetype6-dev \
+            libx11-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libwayland-dev libvulkan-dev libasound2-dev
 
-      - name: Build native GUI binary
+      - name: Determine version
+        id: ver
         shell: bash
-        env:
-          CGO_ENABLED: "1"
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
-          ARTIFACT: ${{ matrix.artifact }}
         run: |
-          mkdir -p dist
-          LDFLAGS="-s -w -X main.Version=${RELEASE_TAG}"
-          if [ "$GOOS" = "windows" ]; then
-            LDFLAGS="$LDFLAGS -H=windowsgui"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "version=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           fi
-          go build -trimpath -ldflags "$LDFLAGS" -o "dist/$ARTIFACT" .
 
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v6
+      - name: Build native binary
+        shell: bash
+        run: cargo build --release --target "${{ matrix.rust_target }}"
+
+      - name: Package macOS (.app + .dmg)
+        if: startsWith(matrix.target, 'darwin')
+        shell: bash
+        run: |
+          chmod +x scripts/package_macos.sh
+          ./scripts/package_macos.sh "target/${{ matrix.rust_target }}/release/D406-Viewer" "${{ matrix.arch }}" "${{ steps.ver.outputs.version }}"
+
+      - name: Package Linux (.tar.gz with .desktop & icons)
+        if: startsWith(matrix.target, 'linux')
+        shell: bash
+        run: |
+          chmod +x scripts/package_linux.sh
+          ./scripts/package_linux.sh "target/${{ matrix.rust_target }}/release/D406-Viewer" "${{ matrix.arch }}"
+
+      - name: Package Windows (.zip + embedded icon .exe)
+        if: startsWith(matrix.target, 'windows')
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/win-stage | Out-Null
+          Copy-Item "target/${{ matrix.rust_target }}/release/D406-Viewer.exe" "dist/win-stage/D406-Viewer.exe"
+          Copy-Item "LICENSE", "TERMS.md", "README.md" "dist/win-stage/"
+          Compress-Archive -Path "dist/win-stage/*" -DestinationPath "dist/${{ matrix.artifact }}" -Force
+          Copy-Item "target/${{ matrix.rust_target }}/release/D406-Viewer.exe" "dist/D406-Viewer-windows-amd64.exe"
+
+      - name: Upload packaged artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: dist/${{ matrix.artifact }}
-          if-no-files-found: error
+          name: ${{ matrix.target }}
+          path: |
+            dist/${{ matrix.artifact }}
+            dist/D406-Viewer-windows-amd64.exe
 
   release:
     name: Create GitHub Release with Changelog
     needs: build
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    concurrency:
-      group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-      cancel-in-progress: false
     steps:
       - name: Checkout repository (full history for changelog)
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       - name: Download all build artifacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
@@ -136,48 +156,52 @@ jobs:
       - name: Generate SHA256 checksums
         run: |
           cd release-assets
-          sha256sum D406-Viewer-* > SHA256SUMS.txt
+          sha256sum * > SHA256SUMS.txt
 
       - name: Generate Changelog from recent commits
+        id: changelog
         run: |
-          # Nearest earlier release tag reachable from this commit
-          PREV_TAG=$(git describe --tags --abbrev=0 \
-            --match 'v*' --match 'd406-viewer-v*' \
-            --exclude "$RELEASE_TAG" HEAD 2>/dev/null || true)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            CURRENT_TAG="${{ inputs.tag }}"
+          else
+            CURRENT_TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${CURRENT_TAG}" >> "$GITHUB_OUTPUT"
+
+          PREV_TAG=$(git tag --sort=-v:refname | grep -v "^${CURRENT_TAG}$" | head -n 1 || true)
 
           {
-            echo "## FacturaFlow D406-Viewer ${RELEASE_TAG}"
+            echo "## FacturaFlow D406-Viewer ${CURRENT_TAG}"
             echo ""
             echo "> **Suport schemă XML SAF-T ANAF:** \`16.02.2026\` (\`v4.1.16\`)"
             echo ""
-            echo "> **Notă importantă:** Modificarea directă a fișierului XML nu reprezintă soluția completă de corecție contabilă, ci permite doar testarea unor modificări punctuale atunci când **DUKIntegrator** raportează multiple erori care nu par să aibă sens."
+            echo "> **Notă importantă:** Modificarea directă a fișierului XML nu reprezintă soluția completă de corecție contabilă și nu este recomandată, ci permite doar testarea unor modificări punctuale atunci când **DUKIntegrator** raportează multiple erori care nu par să aibă sens."
             echo ""
             echo "### Changelog"
             echo ""
             if [ -n "${PREV_TAG}" ]; then
-              echo "Modificări de la \`${PREV_TAG}\` la \`${RELEASE_TAG}\`:"
+              echo "Modificări de la \`${PREV_TAG}\` la \`${CURRENT_TAG}\`:"
               echo ""
-              git log "${PREV_TAG}..HEAD" --no-merges --pretty=tformat:"- %s (\`%h\` — %an)"
+              git log "${PREV_TAG}..HEAD" --no-merges --pretty=format:"- %s (\`%h\` — %an)"
             else
               echo "Ultimele commit-uri incluse în acest release:"
               echo ""
-              git log -n 30 --no-merges --pretty=tformat:"- %s (\`%h\` — %an)"
+              git log -n 30 --no-merges --pretty=format:"- %s (\`%h\` — %an)"
             fi
             echo ""
-            echo "### Fișiere incluse"
-            echo "- \`D406-Viewer-darwin-arm64\` (macOS Apple Silicon)"
-            echo "- \`D406-Viewer-darwin-amd64\` (macOS Intel)"
-            echo "- \`D406-Viewer-linux-amd64\` (Linux x86_64)"
-            echo "- \`D406-Viewer-windows-amd64.exe\` (Windows x86_64)"
+            echo ""
+            echo "### Pachete incluse"
+            echo "- \`D406-Viewer-darwin-arm64.dmg\` — macOS Apple Silicon (\`D406-Viewer.app\`)"
+            echo "- \`D406-Viewer-darwin-amd64.dmg\` — macOS Intel (\`D406-Viewer.app\`)"
+            echo "- \`D406-Viewer-linux-amd64.tar.gz\` — Linux x86_64 (binar + \`.desktop\` + iconițe + \`install.sh\`)"
+            echo "- \`D406-Viewer-windows-amd64.exe\` / \`D406-Viewer-windows-amd64.zip\` — Windows x86_64 (cu iconiță încorporată)"
             echo "- \`SHA256SUMS.txt\`"
           } > RELEASE_NOTES.md
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          target_commitish: ${{ github.sha }}
-          name: "D406-Viewer ${{ env.RELEASE_TAG }}"
+          tag_name: ${{ steps.changelog.outputs.tag }}
+          name: "D406-Viewer ${{ steps.changelog.outputs.tag }}"
           body_path: RELEASE_NOTES.md
           files: release-assets/*
-          fail_on_unmatched_files: true

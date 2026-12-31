@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=FacturaFlow D406-Viewer
+GenericName=SAF-T D406 Viewer & Editor
+Comment=Inspectare, auditare și editare punctuală fișiere XML SAF-T D406 (ANAF)
+Exec=D406-Viewer %f
+Icon=d406-viewer
+Terminal=false
+Categories=Office;Finance;Utility;
+MimeType=application/xml;text/xml;
+StartupWMClass=D406-Viewer

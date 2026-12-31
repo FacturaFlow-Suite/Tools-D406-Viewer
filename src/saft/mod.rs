@@ -1,15 +1,17 @@
-package saft
+pub mod audit;
+pub mod model;
+pub mod parser;
+pub mod xmlnode;
 
-import (
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
+pub use audit::is_valid_account_id;
+pub use model::*;
 
-	"FacturaFlow-Tools/D406-Viewer/internal/nomenclatures"
-)
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::nomenclatures::Store;
 
-const sampleSAFT = `<?xml version="1.0" encoding="UTF-8"?>
+    const SAMPLE_SAFT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <nsSAFT:AuditFile xmlns:nsSAFT="mfp:anaf:dgti:d406:declaratie:v1">
   <nsSAFT:Header>
     <nsSAFT:AuditFileVersion>2.0</nsSAFT:AuditFileVersion>
@@ -128,104 +130,52 @@ const sampleSAFT = `<?xml version="1.0" encoding="UTF-8"?>
       </nsSAFT:Invoice>
     </nsSAFT:SalesInvoices>
   </nsSAFT:SourceDocuments>
-</nsSAFT:AuditFile>`
+</nsSAFT:AuditFile>"#;
 
-func TestParseEditUndoAndSave(t *testing.T) {
-	noms, err := nomenclatures.Default()
-	if err != nil {
-		t.Fatalf("nomenclatures load: %v", err)
-	}
+    #[test]
+    fn test_parse_edit_undo_and_serialize() {
+        let noms = Store::global();
+        let mut doc = Document::parse_bytes(SAMPLE_SAFT.as_bytes(), "test.xml", noms).unwrap();
+        assert_eq!(doc.audit.issue_count, 0);
+        assert_eq!(doc.master_files.movement_types.len(), 1);
 
-	doc, err := ParseBytes([]byte(sampleSAFT), "test.xml", noms)
-	if err != nil {
-		t.Fatalf("ParseBytes failed: %v", err)
-	}
+        let old = doc.header.company.name.clone();
+        doc.update_header_field("company.name", "FacturaFlow SRL", noms);
+        doc.record_change(
+            "Antet",
+            "Header",
+            "Name",
+            old.clone(),
+            "FacturaFlow SRL".into(),
+            UndoAction::Header {
+                field: "company.name".into(),
+                value: old,
+            },
+        );
+        let serialized = String::from_utf8(doc.tree.serialize()).unwrap();
+        assert!(serialized.contains("<nsSAFT:Name>FacturaFlow SRL</nsSAFT:Name>"));
 
-	if doc.Audit.IssueCount != 0 {
-		for _, c := range doc.Audit.Checks {
-			if c.Status != "ok" {
-				t.Errorf("unexpected audit issue: [%s] %s — %s", c.Status, c.Title, c.Desc)
-			}
-		}
-	}
+        doc.undo_all(noms);
+        assert_eq!(doc.header.company.name, "Test SRL");
+    }
 
-	if len(doc.MasterFiles.MovementTypes) != 1 || doc.MasterFiles.MovementTypes[0].MovementType != "10" {
-		t.Fatalf("expected MovementType 10 parsed")
-	}
+    #[test]
+    fn test_edge_cases_and_sync_totals() {
+        let noms = Store::global();
+        assert!(Document::parse_bytes(b"<Root/>", "bad.xml", noms).is_err());
 
-	// Edit company name & verify namespace preserved on serialize
-	oldName := doc.Header.Company.Name
-	doc.UpdateHeaderField("company.name", "FacturaFlow SRL", noms)
-	doc.RecordChange("Antet", "Header", "Name", oldName, "FacturaFlow SRL", func() {
-		doc.UpdateHeaderField("company.name", oldName, noms)
-	})
+        let min = Document::parse_bytes(
+            b"<AuditFile><Header><HeaderComment>INVALID</HeaderComment></Header></AuditFile>",
+            "min.xml",
+            noms,
+        )
+        .unwrap();
+        assert!(min.audit.issue_count > 0);
 
-	outPath := filepath.Join(t.TempDir(), "saved.xml")
-	if err := doc.SaveToFile(outPath); err != nil {
-		t.Fatalf("SaveToFile failed: %v", err)
-	}
-	savedBytes, err := os.ReadFile(outPath)
-	if err != nil {
-		t.Fatalf("ReadFile failed: %v", err)
-	}
-	savedStr := string(savedBytes)
-	if !strings.Contains(savedStr, `<nsSAFT:Name>FacturaFlow SRL</nsSAFT:Name>`) {
-		t.Fatalf("expected namespace-preserved updated Name in saved XML:\n%s", savedStr)
-	}
-
-	// Undo
-	doc.UndoAll(noms)
-	if doc.Header.Company.Name != "Test SRL" {
-		t.Fatalf("expected UndoAll to restore 'Test SRL', got %q", doc.Header.Company.Name)
-	}
-}
-
-func TestEdgeCasesAndAuditDetection(t *testing.T) {
-	noms, err := nomenclatures.Default()
-	if err != nil {
-		t.Fatalf("nomenclatures load: %v", err)
-	}
-
-	// Non-AuditFile root should error cleanly
-	if _, err := ParseBytes([]byte(`<Root><Child/></Root>`), "bad.xml", noms); err == nil {
-		t.Fatal("expected error for non-AuditFile XML")
-	}
-
-	// Minimal AuditFile with empty sections should not panic
-	minimal := `<AuditFile><Header><HeaderComment>INVALID</HeaderComment></Header></AuditFile>`
-	doc, err := ParseBytes([]byte(minimal), "minimal.xml", noms)
-	if err != nil {
-		t.Fatalf("unexpected error on minimal AuditFile: %v", err)
-	}
-	if doc.Audit.IssueCount == 0 {
-		t.Fatal("expected audit warning for invalid HeaderComment")
-	}
-
-	// SyncGLTotals should synchronize declared totals after line edit
-	doc2, err := ParseBytes([]byte(sampleSAFT), "test.xml", noms)
-	if err != nil {
-		t.Fatalf("ParseBytes failed: %v", err)
-	}
-	doc2.UpdateGLLineField(doc2.GeneralLedger.Lines[0], "debit", "200.00", noms)
-	doc2.UpdateGLLineField(doc2.GeneralLedger.Lines[1], "credit", "200.00", noms)
-	_, _, newD, newC := doc2.SyncGLTotals(noms)
-	if newD != 200 || newC != 200 {
-		t.Fatalf("expected SyncGLTotals 200/200, got %.2f/%.2f", newD, newC)
-	}
-
-	// AtomicWriteFile preserves existing file permissions
-	p := filepath.Join(t.TempDir(), "perm.xml")
-	if err := os.WriteFile(p, []byte("old"), 0640); err != nil {
-		t.Fatal(err)
-	}
-	if err := doc2.SaveToFile(p); err != nil {
-		t.Fatal(err)
-	}
-	info, err := os.Stat(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if info.Mode().Perm() != 0640 {
-		t.Fatalf("expected permissions 0640 preserved, got %o", info.Mode().Perm())
-	}
+        let mut doc = Document::parse_bytes(SAMPLE_SAFT.as_bytes(), "test.xml", noms).unwrap();
+        doc.update_gl_line_field(0, "debit", "200.00", noms);
+        doc.update_gl_line_field(1, "credit", "200.00", noms);
+        let (_, _, nd, nc) = doc.sync_gl_totals(noms);
+        assert_eq!((nd, nc), (200.0, 200.0));
+    }
 }
