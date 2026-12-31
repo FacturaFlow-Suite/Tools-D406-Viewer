@@ -1,3 +1,4 @@
+```yaml
 name: Release D406-Viewer
 
 on:
@@ -5,20 +6,30 @@ on:
     tags:
       - "v*"
       - "d406-viewer-v*"
+
   workflow_dispatch:
     inputs:
       tag:
         description: "Release tag name (e.g. v1.0.0)"
         required: true
         default: "v1.0.0"
+        type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
   test:
     name: Run Rust Tests
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -33,35 +44,53 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            pkg-config libfontconfig1-dev libfreetype6-dev \
-            libx11-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev \
-            libwayland-dev libvulkan-dev libasound2-dev
+            pkg-config \
+            libfontconfig1-dev \
+            libfreetype6-dev \
+            libx11-dev \
+            libxcb1-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libwayland-dev \
+            libvulkan-dev \
+            libasound2-dev
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
 
       - name: Run unit tests
-        run: cargo test --verbose
+        run: cargo test --all-features --verbose
+
 
   build:
     name: Build & Package (${{ matrix.target }})
     needs: test
+
     strategy:
       fail-fast: false
       matrix:
         include:
           - target: darwin-arm64
-            os: macos-14
+            os: macos-26
             rust_target: aarch64-apple-darwin
             arch: arm64
             artifact: D406-Viewer-darwin-arm64.dmg
+
           - target: darwin-amd64
-            os: macos-14
+            os: macos-26-intel
             rust_target: x86_64-apple-darwin
             arch: amd64
             artifact: D406-Viewer-darwin-amd64.dmg
+
           - target: linux-amd64
             os: ubuntu-latest
             rust_target: x86_64-unknown-linux-gnu
             arch: amd64
             artifact: D406-Viewer-linux-amd64.tar.gz
+
           - target: windows-amd64
             os: windows-latest
             rust_target: x86_64-pc-windows-msvc
@@ -73,79 +102,198 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
 
-      - name: Setup Rust (${{ matrix.rust_target }})
+      - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.rust_target }}
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
 
       - name: Install Linux GPUI dependencies
-        if: matrix.os == 'ubuntu-latest'
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            pkg-config libfontconfig1-dev libfreetype6-dev \
-            libx11-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev \
-            libwayland-dev libvulkan-dev libasound2-dev
+            pkg-config \
+            libfontconfig1-dev \
+            libfreetype6-dev \
+            libx11-dev \
+            libxcb1-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libwayland-dev \
+            libvulkan-dev \
+            libasound2-dev
 
-      - name: Determine version
+      - name: Determine and validate release version
         id: ver
         shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "version=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            VERSION="$INPUT_TAG"
           else
-            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            VERSION="$REF_NAME"
           fi
 
+          if [[ ! "$VERSION" =~ ^(v[0-9]+\.[0-9]+\.[0-9]+|d406-viewer-v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "Invalid release tag: $VERSION"
+            exit 1
+          fi
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Build native binary
-        shell: bash
         run: cargo build --release --target "${{ matrix.rust_target }}"
 
-      - name: Package macOS (.app + .dmg)
+      # macOS
+
+      - name: Package macOS application
         if: startsWith(matrix.target, 'darwin')
         shell: bash
         run: |
-          chmod +x scripts/package_macos.sh
-          ./scripts/package_macos.sh "target/${{ matrix.rust_target }}/release/D406-Viewer" "${{ matrix.arch }}" "${{ steps.ver.outputs.version }}"
+          set -euo pipefail
 
-      - name: Package Linux (.tar.gz with .desktop & icons)
-        if: startsWith(matrix.target, 'linux')
+          chmod +x scripts/package_macos.sh
+
+          ./scripts/package_macos.sh \
+            "target/${{ matrix.rust_target }}/release/D406-Viewer" \
+            "${{ matrix.arch }}" \
+            "${{ steps.ver.outputs.version }}"
+
+          test -f "dist/${{ matrix.artifact }}"
+
+      # Linux
+
+      - name: Package Linux application
+        if: matrix.target == 'linux-amd64'
         shell: bash
         run: |
-          chmod +x scripts/package_linux.sh
-          ./scripts/package_linux.sh "target/${{ matrix.rust_target }}/release/D406-Viewer" "${{ matrix.arch }}"
+          set -euo pipefail
 
-      - name: Package Windows (.zip + embedded icon .exe)
-        if: startsWith(matrix.target, 'windows')
+          chmod +x scripts/package_linux.sh
+
+          ./scripts/package_linux.sh \
+            "target/${{ matrix.rust_target }}/release/D406-Viewer" \
+            "${{ matrix.arch }}"
+
+          test -f "dist/${{ matrix.artifact }}"
+
+      # Windows
+
+      - name: Package Windows application
+        if: matrix.target == 'windows-amd64'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist/win-stage | Out-Null
-          Copy-Item "target/${{ matrix.rust_target }}/release/D406-Viewer.exe" "dist/win-stage/D406-Viewer.exe"
-          Copy-Item "LICENSE", "TERMS.md", "README.md" "dist/win-stage/"
-          Compress-Archive -Path "dist/win-stage/*" -DestinationPath "dist/${{ matrix.artifact }}" -Force
-          Copy-Item "target/${{ matrix.rust_target }}/release/D406-Viewer.exe" "dist/D406-Viewer-windows-amd64.exe"
+          $ErrorActionPreference = "Stop"
+
+          $binary = "target/${{ matrix.rust_target }}/release/D406-Viewer.exe"
+          $stage = "dist/win-stage"
+          $archive = "dist/${{ matrix.artifact }}"
+
+          if (!(Test-Path $binary)) {
+            throw "Release binary not found: $binary"
+          }
+
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+
+          Copy-Item $binary "$stage/D406-Viewer.exe"
+
+          $files = @(
+            "LICENSE",
+            "TERMS.md",
+            "README.md"
+          )
+
+          foreach ($file in $files) {
+            if (Test-Path $file) {
+              Copy-Item $file $stage
+            }
+          }
+
+          Compress-Archive `
+            -Path "$stage/*" `
+            -DestinationPath $archive `
+            -Force
+
+          # Standalone executable
+          Copy-Item $binary "dist/D406-Viewer-windows-amd64.exe"
+
+          if (!(Test-Path $archive)) {
+            throw "Windows ZIP packaging failed."
+          }
+
+      - name: Verify packaged artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "dist/${{ matrix.artifact }}"
+          ls -lh dist/
 
       - name: Upload packaged artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
-          path: |
-            dist/${{ matrix.artifact }}
-            dist/D406-Viewer-windows-amd64.exe
+          path: dist/${{ matrix.artifact }}
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload standalone Windows executable
+        if: matrix.target == 'windows-amd64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-standalone
+          path: dist/D406-Viewer-windows-amd64.exe
+          if-no-files-found: error
+          retention-days: 7
+
 
   release:
-    name: Create GitHub Release with Changelog
+    name: Create GitHub Release
     needs: build
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout repository (full history for changelog)
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
           fetch-depth: 0
+
+      - name: Determine release tag
+        id: release
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="$REF_NAME"
+          fi
+
+          if ! git rev-parse --verify "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag does not exist: $TAG"
+            exit 1
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
@@ -153,55 +301,114 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Generate SHA256 checksums
+      - name: Verify release assets
+        shell: bash
         run: |
+          set -euo pipefail
+
           cd release-assets
-          sha256sum * > SHA256SUMS.txt
 
-      - name: Generate Changelog from recent commits
-        id: changelog
+          required=(
+            "D406-Viewer-darwin-arm64.dmg"
+            "D406-Viewer-darwin-amd64.dmg"
+            "D406-Viewer-linux-amd64.tar.gz"
+            "D406-Viewer-windows-amd64.zip"
+            "D406-Viewer-windows-amd64.exe"
+          )
+
+          for file in "${required[@]}"; do
+            if [[ ! -s "$file" ]]; then
+              echo "Missing release asset: $file"
+              exit 1
+            fi
+          done
+
+          echo "All release assets verified."
+          ls -lh
+
+      - name: Generate SHA256 checksums
+        shell: bash
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            CURRENT_TAG="${{ inputs.tag }}"
-          else
-            CURRENT_TAG="${GITHUB_REF_NAME}"
-          fi
-          echo "tag=${CURRENT_TAG}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
 
-          PREV_TAG=$(git tag --sort=-v:refname | grep -v "^${CURRENT_TAG}$" | head -n 1 || true)
+          cd release-assets
+
+          sha256sum \
+            D406-Viewer-darwin-arm64.dmg \
+            D406-Viewer-darwin-amd64.dmg \
+            D406-Viewer-linux-amd64.tar.gz \
+            D406-Viewer-windows-amd64.zip \
+            D406-Viewer-windows-amd64.exe \
+            > SHA256SUMS.txt
+
+      - name: Generate release changelog
+        id: changelog
+        shell: bash
+        env:
+          CURRENT_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          PREV_TAG=$(
+            git tag --sort=-v:refname |
+            grep -Fxv "$CURRENT_TAG" |
+            head -n 1 || true
+          )
 
           {
             echo "## FacturaFlow D406-Viewer ${CURRENT_TAG}"
             echo ""
+
             echo "> **Suport schemă XML SAF-T ANAF:** \`16.02.2026\` (\`v4.1.16\`)"
             echo ""
+
             echo "> **Notă importantă:** Modificarea directă a fișierului XML nu reprezintă soluția completă de corecție contabilă și nu este recomandată, ci permite doar testarea unor modificări punctuale atunci când **DUKIntegrator** raportează multiple erori care nu par să aibă sens."
             echo ""
+
             echo "### Changelog"
             echo ""
-            if [ -n "${PREV_TAG}" ]; then
+
+            if [[ -n "$PREV_TAG" ]]; then
               echo "Modificări de la \`${PREV_TAG}\` la \`${CURRENT_TAG}\`:"
               echo ""
-              git log "${PREV_TAG}..HEAD" --no-merges --pretty=format:"- %s (\`%h\` — %an)"
+              git log "${PREV_TAG}..${CURRENT_TAG}" \
+                --no-merges \
+                --pretty=format:"- %s (\`%h\` — %an)" || true
             else
               echo "Ultimele commit-uri incluse în acest release:"
               echo ""
-              git log -n 30 --no-merges --pretty=format:"- %s (\`%h\` — %an)"
+              git log "$CURRENT_TAG" \
+                -n 30 \
+                --no-merges \
+                --pretty=format:"- %s (\`%h\` — %an)"
             fi
+
             echo ""
             echo ""
             echo "### Pachete incluse"
-            echo "- \`D406-Viewer-darwin-arm64.dmg\` — macOS Apple Silicon (\`D406-Viewer.app\`)"
-            echo "- \`D406-Viewer-darwin-amd64.dmg\` — macOS Intel (\`D406-Viewer.app\`)"
-            echo "- \`D406-Viewer-linux-amd64.tar.gz\` — Linux x86_64 (binar + \`.desktop\` + iconițe + \`install.sh\`)"
-            echo "- \`D406-Viewer-windows-amd64.exe\` / \`D406-Viewer-windows-amd64.zip\` — Windows x86_64 (cu iconiță încorporată)"
-            echo "- \`SHA256SUMS.txt\`"
+            echo ""
+            echo "- \`D406-Viewer-darwin-arm64.dmg\` — macOS Apple Silicon"
+            echo "- \`D406-Viewer-darwin-amd64.dmg\` — macOS Intel"
+            echo "- \`D406-Viewer-linux-amd64.tar.gz\` — Linux x86_64 (binar + desktop + iconițe + install.sh)"
+            echo "- \`D406-Viewer-windows-amd64.zip\` — Windows x86_64 (pachet complet)"
+            echo "- \`D406-Viewer-windows-amd64.exe\` — Windows standalone"
+            echo "- \`SHA256SUMS.txt\` — verificarea integrității"
           } > RELEASE_NOTES.md
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.changelog.outputs.tag }}
-          name: "D406-Viewer ${{ steps.changelog.outputs.tag }}"
+          tag_name: ${{ steps.release.outputs.tag }}
+          name: "D406-Viewer ${{ steps.release.outputs.tag }}"
           body_path: RELEASE_NOTES.md
-          files: release-assets/*
+          files: |
+            release-assets/D406-Viewer-darwin-arm64.dmg
+            release-assets/D406-Viewer-darwin-amd64.dmg
+            release-assets/D406-Viewer-linux-amd64.tar.gz
+            release-assets/D406-Viewer-windows-amd64.zip
+            release-assets/D406-Viewer-windows-amd64.exe
+            release-assets/SHA256SUMS.txt
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: true
+          generate_release_notes: false
