@@ -13,18 +13,28 @@ on:
         default: "v1.0.0"
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 
 jobs:
   test:
     name: Run Go Tests
     runs-on: ubuntu-latest
     steps:
+      - name: Validate tag name
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^(d406-viewer-)?v[0-9A-Za-z._+-]+$ ]]; then
+            echo "::error::Invalid tag name: $RELEASE_TAG"
+            exit 1
+          fi
+
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
@@ -42,38 +52,34 @@ jobs:
       matrix:
         include:
           - target: darwin-arm64
-            os: macos-14
+            os: macos-15
             goos: darwin
             goarch: arm64
             artifact: D406-Viewer-darwin-arm64
-            ext: ""
           - target: darwin-amd64
-            os: macos-14
+            os: macos-15-intel
             goos: darwin
             goarch: amd64
             artifact: D406-Viewer-darwin-amd64
-            ext: ""
           - target: linux-amd64
             os: ubuntu-latest
             goos: linux
             goarch: amd64
             artifact: D406-Viewer-linux-amd64
-            ext: ""
           - target: windows-amd64
             os: windows-latest
             goos: windows
             goarch: amd64
             artifact: D406-Viewer-windows-amd64.exe
-            ext: ".exe"
 
     runs-on: ${{ matrix.os }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
@@ -82,61 +88,47 @@ jobs:
         if: matrix.goos == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev pkg-config
+          sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev pkg-config
 
-      - name: Determine version
-        id: ver
+      - name: Build native GUI binary
         shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "version=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Build native GUI binary (Unix)
-        if: matrix.goos != 'windows'
         env:
           CGO_ENABLED: "1"
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
+          ARTIFACT: ${{ matrix.artifact }}
         run: |
           mkdir -p dist
-          if [ "${{ matrix.goos }}" = "darwin" ] && [ "${{ matrix.goarch }}" = "amd64" ]; then
-            export CGO_CFLAGS="-arch x86_64"
-            export CGO_LDFLAGS="-arch x86_64"
+          LDFLAGS="-s -w -X main.Version=${RELEASE_TAG}"
+          if [ "$GOOS" = "windows" ]; then
+            LDFLAGS="$LDFLAGS -H=windowsgui"
           fi
-          go build -trimpath -ldflags "-s -w -X main.Version=${{ steps.ver.outputs.version }}" -o "dist/${{ matrix.artifact }}" .
-
-      - name: Build native GUI binary (Windows)
-        if: matrix.goos == 'windows'
-        shell: bash
-        env:
-          CGO_ENABLED: "1"
-          GOOS: windows
-          GOARCH: amd64
-        run: |
-          mkdir -p dist
-          go build -trimpath -ldflags "-s -w -H=windowsgui -X main.Version=${{ steps.ver.outputs.version }}" -o "dist/${{ matrix.artifact }}" .
+          go build -trimpath -ldflags "$LDFLAGS" -o "dist/$ARTIFACT" .
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.artifact }}
           path: dist/${{ matrix.artifact }}
+          if-no-files-found: error
 
   release:
     name: Create GitHub Release with Changelog
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      cancel-in-progress: false
     steps:
       - name: Checkout repository (full history for changelog)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
       - name: Download all build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           path: release-assets
           merge-multiple: true
@@ -144,22 +136,17 @@ jobs:
       - name: Generate SHA256 checksums
         run: |
           cd release-assets
-          sha256sum * > SHA256SUMS.txt
+          sha256sum D406-Viewer-* > SHA256SUMS.txt
 
       - name: Generate Changelog from recent commits
-        id: changelog
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            CURRENT_TAG="${{ inputs.tag }}"
-          else
-            CURRENT_TAG="${GITHUB_REF_NAME}"
-          fi
-          echo "tag=${CURRENT_TAG}" >> "$GITHUB_OUTPUT"
-
-          PREV_TAG=$(git tag --sort=-v:refname | grep -v "^${CURRENT_TAG}$" | head -n 1 || true)
+          # Nearest earlier release tag reachable from this commit
+          PREV_TAG=$(git describe --tags --abbrev=0 \
+            --match 'v*' --match 'd406-viewer-v*' \
+            --exclude "$RELEASE_TAG" HEAD 2>/dev/null || true)
 
           {
-            echo "## FacturaFlow D406-Viewer ${CURRENT_TAG}"
+            echo "## FacturaFlow D406-Viewer ${RELEASE_TAG}"
             echo ""
             echo "> **Suport schemă XML SAF-T ANAF:** \`16.02.2026\` (\`v4.1.16\`)"
             echo ""
@@ -168,15 +155,14 @@ jobs:
             echo "### Changelog"
             echo ""
             if [ -n "${PREV_TAG}" ]; then
-              echo "Modificări de la \`${PREV_TAG}\` la \`${CURRENT_TAG}\`:"
+              echo "Modificări de la \`${PREV_TAG}\` la \`${RELEASE_TAG}\`:"
               echo ""
-              git log "${PREV_TAG}..HEAD" --no-merges --pretty=format:"- %s (\`%h\` — %an)"
+              git log "${PREV_TAG}..HEAD" --no-merges --pretty=tformat:"- %s (\`%h\` — %an)"
             else
               echo "Ultimele commit-uri incluse în acest release:"
               echo ""
-              git log -n 30 --no-merges --pretty=format:"- %s (\`%h\` — %an)"
+              git log -n 30 --no-merges --pretty=tformat:"- %s (\`%h\` — %an)"
             fi
-            echo ""
             echo ""
             echo "### Fișiere incluse"
             echo "- \`D406-Viewer-darwin-arm64\` (macOS Apple Silicon)"
@@ -187,9 +173,11 @@ jobs:
           } > RELEASE_NOTES.md
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ steps.changelog.outputs.tag }}
-          name: "D406-Viewer ${{ steps.changelog.outputs.tag }}"
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
+          name: "D406-Viewer ${{ env.RELEASE_TAG }}"
           body_path: RELEASE_NOTES.md
           files: release-assets/*
+          fail_on_unmatched_files: true
