@@ -72,7 +72,7 @@ Destinat apelării din alte aplicații (ex. `FacturaFlow-Accounting`):
 Cerințe:
 - **Go 1.24+** cu `CGO_ENABLED=1`
 - **macOS**: Xcode Command Line Tools (`xcode-select --install`)
-- **Linux**: `libgl1-mesa-dev xorg-dev libxkbcommon-dev`
+- **Linux**: `libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev pkg-config`
 - **Windows**: MinGW-w64 (GCC)
 
 ```bash

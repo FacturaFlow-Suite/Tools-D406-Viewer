@@ -19,10 +19,10 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      - name: Install Linux GUI dependencies (Fyne)
+      - name: Install Linux GUI dependencies (Fyne / GLFW 3.4)
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dev xorg-dev libxkbcommon-dev
+          sudo apt-get install -y libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev pkg-config
 
       - name: Go vet
         run: go vet ./...
