@@ -1,5 +1,5 @@
-use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
+use quick_xml::events::{BytesStart, Event};
 use std::fs;
 use std::io::Write;
 use std::path::Path;
@@ -97,7 +97,8 @@ impl XmlTree {
             }
         }
 
-        let root = root.ok_or_else(|| "Fișierul XML este gol sau nu are element rădăcină.".to_string())?;
+        let root =
+            root.ok_or_else(|| "Fișierul XML este gol sau nu are element rădăcină.".to_string())?;
         Ok(Self { nodes, root })
     }
 
@@ -129,7 +130,9 @@ impl XmlTree {
     }
 
     pub fn child_opt_text(&self, parent: Option<NodeId>, local_name: &str) -> String {
-        parent.map(|p| self.child_text(p, local_name)).unwrap_or_default()
+        parent
+            .map(|p| self.child_text(p, local_name))
+            .unwrap_or_default()
     }
 
     pub fn child_f64(&self, parent: NodeId, local_name: &str) -> f64 {
@@ -141,7 +144,9 @@ impl XmlTree {
     }
 
     pub fn child_i64(&self, parent: NodeId, local_name: &str) -> i64 {
-        self.child_text(parent, local_name).parse::<i64>().unwrap_or(0)
+        self.child_text(parent, local_name)
+            .parse::<i64>()
+            .unwrap_or(0)
     }
 
     pub fn ensure_child(&mut self, parent: NodeId, local_name: &str, order: &[&str]) -> NodeId {
@@ -353,8 +358,8 @@ pub fn atomic_write_file(path: &Path, data: &[u8]) -> Result<(), String> {
     );
     let tmp_path = dir.join(tmp_name);
     {
-        let mut f =
-            fs::File::create(&tmp_path).map_err(|e| format!("eroare creare fișier temporar: {e}"))?;
+        let mut f = fs::File::create(&tmp_path)
+            .map_err(|e| format!("eroare creare fișier temporar: {e}"))?;
         if let Some(perm) = existing_perm {
             let _ = f.set_permissions(perm);
         }

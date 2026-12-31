@@ -480,26 +480,106 @@ impl Store {
 
     pub fn catalogs(&self) -> Vec<CatalogInfo> {
         let mut cats = vec![
-            CatalogInfo { id: "vat".into(), title: "Coduri Taxă TVA (Livrări, Achiziții, Note)".into(), count: self.core.vat_codes.len() },
-            CatalogInfo { id: "wht".into(), title: "Coduri Taxă WHT (Reținere la Sursă)".into(), count: self.core.wht_codes.len() },
-            CatalogInfo { id: "tax_types".into(), title: "Impozite și Taxe (TAX-IMP)".into(), count: self.core.tax_types.len() },
-            CatalogInfo { id: "invoice_types".into(), title: "Tipuri Facturi (EN16931)".into(), count: self.core.invoice_types.len() },
-            CatalogInfo { id: "payment_mechanisms".into(), title: "Mecanisme și Metode de Plată".into(), count: self.core.payment_mechanisms.len() },
-            CatalogInfo { id: "uom".into(), title: "Unități de Măsură (UM)".into(), count: self.uoms.len() },
-            CatalogInfo { id: "nc8".into(), title: "Coduri NC8 / TARIC3 (rev. 2026)".into(), count: self.nc8.len() },
-            CatalogInfo { id: "catalog_active".into(), title: "Catalog Active Fixe (HG 2139)".into(), count: self.core.catalog_active.len() },
-            CatalogInfo { id: "stock_movements".into(), title: "Mișcări de Stocuri (MovementType)".into(), count: self.core.stock_movements.len() },
-            CatalogInfo { id: "asset_movements".into(), title: "Mișcări de Active (AssetTransactionType)".into(), count: self.core.asset_movements.len() },
-            CatalogInfo { id: "header_comments".into(), title: "Tip Declarație (HeaderComment)".into(), count: self.core.header_comments.len() },
-            CatalogInfo { id: "tax_basis".into(), title: "Bază Contabilă (TaxAccountingBasis)".into(), count: self.core.tax_accounting_basis.len() },
-            CatalogInfo { id: "tax_regimes".into(), title: "Regimuri Fiscale".into(), count: self.core.tax_regimes.len() },
-            CatalogInfo { id: "stock_chars".into(), title: "Caracteristici Stocuri".into(), count: self.core.stock_characteristics.len() },
-            CatalogInfo { id: "countries".into(), title: "Țări (ISO 3166-1 alpha-2)".into(), count: self.core.countries.len() },
-            CatalogInfo { id: "ro_regions".into(), title: "Județe România (ISO 3166-2:RO)".into(), count: self.core.ro_regions.len() },
-            CatalogInfo { id: "currencies".into(), title: "Valute (ISO 4217)".into(), count: self.core.currencies.len() },
-            CatalogInfo { id: "budgets".into(), title: "Categorii de Bugete".into(), count: self.core.budgets.len() },
-            CatalogInfo { id: "insurance_classes".into(), title: "Clase de Asigurare".into(), count: self.core.insurance_classes.len() },
-            CatalogInfo { id: "iban_formats".into(), title: "Formate IBAN (ISO 13616)".into(), count: self.core.iban_formats.len() },
+            CatalogInfo {
+                id: "vat".into(),
+                title: "Coduri Taxă TVA (Livrări, Achiziții, Note)".into(),
+                count: self.core.vat_codes.len(),
+            },
+            CatalogInfo {
+                id: "wht".into(),
+                title: "Coduri Taxă WHT (Reținere la Sursă)".into(),
+                count: self.core.wht_codes.len(),
+            },
+            CatalogInfo {
+                id: "tax_types".into(),
+                title: "Impozite și Taxe (TAX-IMP)".into(),
+                count: self.core.tax_types.len(),
+            },
+            CatalogInfo {
+                id: "invoice_types".into(),
+                title: "Tipuri Facturi (EN16931)".into(),
+                count: self.core.invoice_types.len(),
+            },
+            CatalogInfo {
+                id: "payment_mechanisms".into(),
+                title: "Mecanisme și Metode de Plată".into(),
+                count: self.core.payment_mechanisms.len(),
+            },
+            CatalogInfo {
+                id: "uom".into(),
+                title: "Unități de Măsură (UM)".into(),
+                count: self.uoms.len(),
+            },
+            CatalogInfo {
+                id: "nc8".into(),
+                title: "Coduri NC8 / TARIC3 (rev. 2026)".into(),
+                count: self.nc8.len(),
+            },
+            CatalogInfo {
+                id: "catalog_active".into(),
+                title: "Catalog Active Fixe (HG 2139)".into(),
+                count: self.core.catalog_active.len(),
+            },
+            CatalogInfo {
+                id: "stock_movements".into(),
+                title: "Mișcări de Stocuri (MovementType)".into(),
+                count: self.core.stock_movements.len(),
+            },
+            CatalogInfo {
+                id: "asset_movements".into(),
+                title: "Mișcări de Active (AssetTransactionType)".into(),
+                count: self.core.asset_movements.len(),
+            },
+            CatalogInfo {
+                id: "header_comments".into(),
+                title: "Tip Declarație (HeaderComment)".into(),
+                count: self.core.header_comments.len(),
+            },
+            CatalogInfo {
+                id: "tax_basis".into(),
+                title: "Bază Contabilă (TaxAccountingBasis)".into(),
+                count: self.core.tax_accounting_basis.len(),
+            },
+            CatalogInfo {
+                id: "tax_regimes".into(),
+                title: "Regimuri Fiscale".into(),
+                count: self.core.tax_regimes.len(),
+            },
+            CatalogInfo {
+                id: "stock_chars".into(),
+                title: "Caracteristici Stocuri".into(),
+                count: self.core.stock_characteristics.len(),
+            },
+            CatalogInfo {
+                id: "countries".into(),
+                title: "Țări (ISO 3166-1 alpha-2)".into(),
+                count: self.core.countries.len(),
+            },
+            CatalogInfo {
+                id: "ro_regions".into(),
+                title: "Județe România (ISO 3166-2:RO)".into(),
+                count: self.core.ro_regions.len(),
+            },
+            CatalogInfo {
+                id: "currencies".into(),
+                title: "Valute (ISO 4217)".into(),
+                count: self.core.currencies.len(),
+            },
+            CatalogInfo {
+                id: "budgets".into(),
+                title: "Categorii de Bugete".into(),
+                count: self.core.budgets.len(),
+            },
+            CatalogInfo {
+                id: "insurance_classes".into(),
+                title: "Clase de Asigurare".into(),
+                count: self.core.insurance_classes.len(),
+            },
+            CatalogInfo {
+                id: "iban_formats".into(),
+                title: "Formate IBAN (ISO 13616)".into(),
+                count: self.core.iban_formats.len(),
+            },
         ];
         let mut keys: Vec<&String> = self.plans.keys().collect();
         keys.sort();
@@ -544,7 +624,14 @@ impl Store {
         match catalog_id {
             "vat" => {
                 for v in &self.core.vat_codes {
-                    if matches(&[&v.code, &v.short_code, &v.desc_ro, &v.desc_en, &v.category, &v.rate]) {
+                    if matches(&[
+                        &v.code,
+                        &v.short_code,
+                        &v.desc_ro,
+                        &v.desc_en,
+                        &v.category,
+                        &v.rate,
+                    ]) {
                         let extra = if v.rate.is_empty() {
                             v.category.clone()
                         } else {
@@ -555,7 +642,11 @@ impl Store {
                             name_ro: v.desc_ro.clone(),
                             name_en: v.desc_en.clone(),
                             extra,
-                            status: if v.inactive { "Inactiv".into() } else { "Activ".into() },
+                            status: if v.inactive {
+                                "Inactiv".into()
+                            } else {
+                                "Activ".into()
+                            },
                         });
                     }
                 }
@@ -601,7 +692,13 @@ impl Store {
             }
             "payment_mechanisms" => {
                 for pm in &self.core.payment_mechanisms {
-                    if matches(&[&pm.code, &pm.method_code, &pm.desc_ro, &pm.desc_en, &pm.method_desc_ro]) {
+                    if matches(&[
+                        &pm.code,
+                        &pm.method_code,
+                        &pm.desc_ro,
+                        &pm.desc_en,
+                        &pm.method_desc_ro,
+                    ]) {
                         out.push(CatalogEntry {
                             code: pm.code_padded.clone(),
                             name_ro: pm.desc_ro.clone(),

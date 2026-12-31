@@ -6,19 +6,74 @@ use std::path::PathBuf;
 
 #[derive(Debug, Clone)]
 pub enum UndoAction {
-    Header { field: String, value: String },
-    Account { idx: usize, field: String, value: String },
-    Partner { is_customer: bool, idx: usize, field: String, value: String },
-    Product { idx: usize, field: String, value: String },
-    Tax { idx: usize, field: String, value: String },
-    Uom { idx: usize, field: String, value: String },
-    Transaction { idx: usize, field: String, value: String },
-    GlLine { idx: usize, field: String, value: String },
-    Invoice { is_sales: bool, idx: usize, field: String, value: String },
-    InvoiceLine { is_sales: bool, inv_idx: usize, line_idx: usize, field: String, value: String },
-    Payment { idx: usize, field: String, value: String },
-    PaymentLine { pay_idx: usize, line_idx: usize, field: String, value: String },
-    SyncGlTotals { old_debit: f64, old_credit: f64 },
+    Header {
+        field: String,
+        value: String,
+    },
+    Account {
+        idx: usize,
+        field: String,
+        value: String,
+    },
+    Partner {
+        is_customer: bool,
+        idx: usize,
+        field: String,
+        value: String,
+    },
+    Product {
+        idx: usize,
+        field: String,
+        value: String,
+    },
+    Tax {
+        idx: usize,
+        field: String,
+        value: String,
+    },
+    Uom {
+        idx: usize,
+        field: String,
+        value: String,
+    },
+    Transaction {
+        idx: usize,
+        field: String,
+        value: String,
+    },
+    GlLine {
+        idx: usize,
+        field: String,
+        value: String,
+    },
+    Invoice {
+        is_sales: bool,
+        idx: usize,
+        field: String,
+        value: String,
+    },
+    InvoiceLine {
+        is_sales: bool,
+        inv_idx: usize,
+        line_idx: usize,
+        field: String,
+        value: String,
+    },
+    Payment {
+        idx: usize,
+        field: String,
+        value: String,
+    },
+    PaymentLine {
+        pay_idx: usize,
+        line_idx: usize,
+        field: String,
+        value: String,
+    },
+    SyncGlTotals {
+        old_debit: f64,
+        old_credit: f64,
+    },
 }
 
 #[derive(Debug, Clone)]

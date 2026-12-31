@@ -1,4 +1,4 @@
-use gpui::{canvas, fill, hsla, point, prelude::*, px, rgb, size, Bounds, Hsla};
+use gpui::{Bounds, Hsla, canvas, fill, hsla, point, prelude::*, px, rgb, size};
 use std::time::Instant;
 
 const CELULA: f32 = 64.0; // grid square size in px
@@ -98,9 +98,15 @@ pub fn render_grid_background(start_time: Instant, dark: bool) -> gpui::AnyEleme
                 let glow_alpha = frac * frac * if dark { 0.22 } else { 0.14 };
                 let glow_color = hsla(glow_h, glow_s, glow_l, glow_alpha);
                 let glow_bounds = if vertical {
-                    Bounds::new(point(px(ox + poz - 4.0), px(oy + s0)), size(px(9.0), px(len)))
+                    Bounds::new(
+                        point(px(ox + poz - 4.0), px(oy + s0)),
+                        size(px(9.0), px(len)),
+                    )
                 } else {
-                    Bounds::new(point(px(ox + s0), px(oy + poz - 4.0)), size(px(len), px(9.0)))
+                    Bounds::new(
+                        point(px(ox + s0), px(oy + poz - 4.0)),
+                        size(px(len), px(9.0)),
+                    )
                 };
                 window.paint_quad(fill(glow_bounds, glow_color));
 
@@ -110,9 +116,15 @@ pub fn render_grid_background(start_time: Instant, dark: bool) -> gpui::AnyEleme
                 let core_s = glow_s + (head_s - glow_s) * frac;
                 let core_color = hsla(head_h, core_s, core_l, core_alpha);
                 let core_bounds = if vertical {
-                    Bounds::new(point(px(ox + poz - 0.5), px(oy + s0)), size(px(2.0), px(len)))
+                    Bounds::new(
+                        point(px(ox + poz - 0.5), px(oy + s0)),
+                        size(px(2.0), px(len)),
+                    )
                 } else {
-                    Bounds::new(point(px(ox + s0), px(oy + poz - 0.5)), size(px(len), px(2.0)))
+                    Bounds::new(
+                        point(px(ox + s0), px(oy + poz - 0.5)),
+                        size(px(len), px(2.0)),
+                    )
                 };
                 window.paint_quad(fill(core_bounds, core_color));
             }

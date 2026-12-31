@@ -1,4 +1,4 @@
-use gpui::{rgb, Hsla};
+use gpui::{Hsla, rgb};
 
 pub const XML_SUPPORT_DATE: &str = "16.02.2026";
 pub const XML_SCHEMA_VERSION: &str = "4.1.16";
@@ -85,10 +85,6 @@ impl Palette {
     }
 
     pub fn for_mode(dark: bool) -> Self {
-        if dark {
-            Self::dark()
-        } else {
-            Self::light()
-        }
+        if dark { Self::dark() } else { Self::light() }
     }
 }

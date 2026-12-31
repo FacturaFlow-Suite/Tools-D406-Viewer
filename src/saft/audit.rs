@@ -39,7 +39,10 @@ pub fn run_audit(doc: &Document, noms: &Store) -> AuditReport {
             .collect();
         checks.push(AuditCheck {
             status: AuditStatus::Error,
-            title: format!("{} linii contabile au AccountID invalid sau lipsă", bad_gl.len()),
+            title: format!(
+                "{} linii contabile au AccountID invalid sau lipsă",
+                bad_gl.len()
+            ),
             desc: format!("Exemple: {}", samples.join(", ")),
             action_text: Some("Deschide Linii Contabile".into()),
             action_view: Some("gl-lines".into()),
@@ -205,7 +208,10 @@ pub fn run_audit(doc: &Document, noms: &Store) -> AuditReport {
     } else {
         checks.push(AuditCheck {
             status: AuditStatus::Warn,
-            title: format!("{} coduri de cont apar duplicat în Planul de Conturi", dups.len()),
+            title: format!(
+                "{} coduri de cont apar duplicat în Planul de Conturi",
+                dups.len()
+            ),
             desc: format!("Exemple: {}", dups.join(", ")),
             action_text: Some("Deschide Planul de Conturi".into()),
             action_view: Some("accounts".into()),
@@ -249,7 +255,9 @@ pub fn run_audit(doc: &Document, noms: &Store) -> AuditReport {
     // 7. Official ANAF Nomenclature checks (16.02.2026)
     let mut header_issues = Vec::new();
     if !doc.header.header_comment.is_empty()
-        && noms.lookup_header_comment(&doc.header.header_comment).is_none()
+        && noms
+            .lookup_header_comment(&doc.header.header_comment)
+            .is_none()
     {
         header_issues.push(format!(
             "HeaderComment=\"{}\" invalid (așteptat L/T/A/C/NL/NT)",
@@ -257,7 +265,9 @@ pub fn run_audit(doc: &Document, noms: &Store) -> AuditReport {
         ));
     }
     if !doc.header.tax_accounting_basis.is_empty()
-        && noms.lookup_tax_basis(&doc.header.tax_accounting_basis).is_none()
+        && noms
+            .lookup_tax_basis(&doc.header.tax_accounting_basis)
+            .is_none()
     {
         header_issues.push(format!(
             "TaxAccountingBasis=\"{}\" invalid",
@@ -327,7 +337,15 @@ pub fn run_audit(doc: &Document, noms: &Store) -> AuditReport {
                 "{} coduri din TaxTable nu se regăsesc în nomenclatorul ANAF TVA/WHT",
                 bad_tax.len()
             ),
-            desc: format!("Exemple: {}", bad_tax.iter().take(6).cloned().collect::<Vec<_>>().join(", ")),
+            desc: format!(
+                "Exemple: {}",
+                bad_tax
+                    .iter()
+                    .take(6)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
             action_text: Some("Deschide Taxe & UM".into()),
             action_view: Some("taxes".into()),
             filter_key: None,
@@ -341,7 +359,15 @@ pub fn run_audit(doc: &Document, noms: &Store) -> AuditReport {
                 "{} coduri TVA din TaxTable sunt marcate INACTIVE în schema 2026",
                 inactive_tax.len()
             ),
-            desc: format!("Exemple: {}", inactive_tax.iter().take(6).cloned().collect::<Vec<_>>().join(", ")),
+            desc: format!(
+                "Exemple: {}",
+                inactive_tax
+                    .iter()
+                    .take(6)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
             action_text: Some("Deschide Taxe & UM".into()),
             action_view: Some("taxes".into()),
             filter_key: None,
@@ -394,7 +420,15 @@ pub fn run_audit(doc: &Document, noms: &Store) -> AuditReport {
                 "{} unități de măsură din UOMTable nu există în nomenclatorul ANAF",
                 bad_uoms.len()
             ),
-            desc: format!("Exemple: {}", bad_uoms.iter().take(6).cloned().collect::<Vec<_>>().join(", ")),
+            desc: format!(
+                "Exemple: {}",
+                bad_uoms
+                    .iter()
+                    .take(6)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
             action_text: Some("Deschide Taxe & UM".into()),
             action_view: Some("taxes".into()),
             filter_key: None,
@@ -422,7 +456,15 @@ pub fn run_audit(doc: &Document, noms: &Store) -> AuditReport {
                 "{} produse au cod NC8 absent din NC8 rev. 2026",
                 bad_nc8.len()
             ),
-            desc: format!("Exemple: {}", bad_nc8.iter().take(6).cloned().collect::<Vec<_>>().join(", ")),
+            desc: format!(
+                "Exemple: {}",
+                bad_nc8
+                    .iter()
+                    .take(6)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
             action_text: Some("Deschide Produse".into()),
             action_view: Some("products".into()),
             filter_key: None,

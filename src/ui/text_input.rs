@@ -1,7 +1,7 @@
 use crate::ui::theme::Palette;
 use gpui::{
-    div, prelude::*, px, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable,
-    KeyDownEvent, MouseButton, MouseDownEvent, SharedString, Window,
+    ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton,
+    MouseDownEvent, SharedString, Window, div, prelude::*, px,
 };
 
 #[derive(Debug, Clone)]
@@ -98,7 +98,8 @@ impl TextInput {
                 "v" => {
                     if let Some(item) = cx.read_from_clipboard() {
                         if let Some(txt) = item.text() {
-                            let clean: String = txt.chars().filter(|&c| c != '\n' && c != '\r').collect();
+                            let clean: String =
+                                txt.chars().filter(|&c| c != '\n' && c != '\r').collect();
                             self.value.insert_str(self.cursor, &clean);
                             self.cursor += clean.len();
                             cx.emit(TextInputEvent::Changed(self.value.clone()));
@@ -183,7 +184,11 @@ impl Render for TextInput {
         let p = Palette::for_mode(self.dark);
         let focused = self.focus_handle.is_focused(window);
         let border_col = if focused { p.primary } else { p.border_strong };
-        let bg_col = if self.disabled { p.surface_2 } else { p.surface };
+        let bg_col = if self.disabled {
+            p.surface_2
+        } else {
+            p.surface
+        };
 
         let display = if self.value.is_empty() && !focused {
             div()
